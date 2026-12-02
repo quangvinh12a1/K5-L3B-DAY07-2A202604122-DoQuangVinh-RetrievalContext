@@ -1,33 +1,55 @@
-# Day 7 — Agentic RAG
+# K5-L3B Day 7 — Agentic RAG trên Bộ luật Lao động 2019
 
-**Bài cá nhân · Python 3.11+ · tiếp nối Day 6**
+Bài cá nhân của Đỗ Quang Vinh (2A202604122). Đề gốc: [DE_BAI.md](DE_BAI.md) · [GUIDE](GUIDE.md) · [BENCHMARK](BENCHMARK.md) · [RUBRIC](RUBRIC.md).
 
-Dùng embedding và vector store từ Day 6 để xây một agent biết tìm bằng chứng, trả lời có nguồn và nhận biết khi không đủ thông tin. Bạn tự chọn kiến trúc, số tool và cách tổ chức retrieval.
+## Dữ liệu và index (tiếp nối Day 6)
 
-> **Tùy chọn:** [Gợi ý dùng AI để lập trình](AGENT_SETUP.md) giúp bạn làm lab; phần này không bắt buộc và không tính điểm.
+| Mục | Giá trị |
+|---|---|
+| Corpus | Bộ luật Lao động 2019 (Bộ luật số 45/2019/QH14), PDF scan 83 trang, OCR Tesseract `vie` ở Day 6 |
+| Chunk | Cấu hình B của Day 6: chunk theo cấu trúc Điều, tối đa 600 ký tự → **489 chunk** (`data/day6/chunks_B.jsonl`, copy từ repo Day06) |
+| Embedding | `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, 384 chiều, max 128 token (153/489 chunk bị cắt), chạy local CPU |
+| Vector store | Chroma `PersistentClient`, collection `blld2019_B_structure600`, cosine, HNSW (`chroma_db/`, không commit) |
+| Kiểm chứng | `results/index_build.json`: dựng lại index từ cùng file chunk (sha256 `193eae50…`), so với vector Day 6: 489/489 id khớp, cosine min = 1.0 |
+| Schema Day 7 | `data/chunks.json` (`id, text, source_id, source, page, metadata`) |
 
-## Bài cần làm
+Repo Day 6: <https://github.com/quangvinh12a1/K5-L3B-Day06-2A202604122-DoQuangVinh-DataIngestion>
 
-![Agent tìm tài liệu trong kho Day 6 và trả lời có nguồn](assets/retrieval-pipeline.svg)
+## Phương pháp retrieval
 
-1. Kết nối dữ liệu, embedding và vector store Day 6.
-2. Xây agent dùng model thật và ít nhất một khả năng truy xuất dữ liệu. Agent có thể dùng nhiều tool và nhiều lượt gọi.
-3. Thử **ít nhất 3 phương pháp retrieval khác nhau**, trong đó có dense retrieval dùng vector store Day 6. Tự chọn các phương pháp còn lại; xem [gợi ý](GUIDE.md#2-thử-các-phương-pháp-retrieval).
-4. Thử nhiều cấu hình, benchmark, phân tích lỗi và chọn cấu hình tốt trên **dev**; sau đó đánh giá trên **test**.
+| Tên | Mô tả |
+|---|---|
+| `dense` | Query embedding cùng model Day 6 → Chroma, cosine. Có filter `article`/`chapter`/`section`. |
+| `bm25` | BM25Okapi (`rank_bm25`), tách âm tiết + bigram âm tiết (xấp xỉ từ ghép tiếng Việt). |
+| `hybrid_rrf` | Lấy 20 candidate từ dense và BM25, hợp nhất bằng Reciprocal Rank Fusion (k=60), không cộng score thô. |
 
-Benchmark tối thiểu có **24 câu**: dev gồm 15 câu có đáp án và 2 câu thiếu bằng chứng; test gồm 5 câu có đáp án và 2 câu thiếu bằng chứng. Xem [benchmark](BENCHMARK.md) và [rubric](RUBRIC.md).
+Cấu hình trong [configs/configs.json](configs/configs.json).
 
-## Thử thách nâng cao · +15 điểm
+## Agent
 
-Index một tài liệu thực tế từ **100 trang** có bảng, ảnh và biểu đồ; xây agent truy xuất và trả lời các câu hỏi về nội dung đó. Hoàn thành [thử thách nâng cao](ADVANCED.md) và đạt **ít nhất 90% benchmark test** để nhận 15 điểm bonus. Phần cơ bản tối đa 85 điểm; toàn bài tối đa 100 điểm.
+`src/agent.py`: model thật qua OpenRouter (mặc định `openai/gpt-4o-mini`, đặt bằng `AGENT_MODEL`), tool calling với 1 tool `search_law(query, article?, chapter?)`. Agent tự quyết số lượt tìm (≤ `max_searches`). Hết lượt thì tool bị khóa (`tool_choice=none`).
+- Context: dedup theo chunk id, theo thứ tự rank, dừng khi vượt `budget` ký tự. Context cuối = mọi chunk đã đưa cho model.
+- Trả lời phải có `[chunk-id]` nằm trong context. Nếu không có thì status `abstain`, câu trả lời gốc vẫn lưu ở `raw_answer`. Agent có thể trả lời "KHÔNG ĐỦ BẰNG CHỨNG".
+- Trace lưu: tool call, tham số, filter, kết quả (id/rank/score/trang/Điều), chunk thêm vào context, câu trả lời, citation, token, chi phí OpenRouter, thời gian, lỗi.
 
-## Bắt đầu
+## Cách chạy (Windows, Python 3.13)
 
-1. Đọc [hướng dẫn](GUIDE.md), [rubric](RUBRIC.md) và [quy tắc](RULES.md).
-2. Tạo repo cá nhân theo [cách nộp bài](SUBMISSION.md), chuẩn bị đầu ra Day 6 và model hỗ trợ tool calling.
-3. Dùng hoặc thay thế [starter](starter/README.md); bạn cần kết nối model và vector store thật.
-4. Chạy `python -m unittest discover -s tests -v`. Test mock chỉ kiểm tra code, không phải benchmark agent thật.
+```powershell
+py -3.13 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+copy .env.example .env      # rồi TỰ điền OPENROUTER_API_KEY bằng Notepad
+.venv\Scripts\python -m src.build_index                       # dựng chroma_db/ + data/chunks.json
+$env:PYTHONUTF8=1; .venv\Scripts\python -m unittest discover -s tests -v   # test mock (code), không phải benchmark
+.venv\Scripts\python -m src.lookup --article 25               # tra chunk để viết benchmark
+.venv\Scripts\python -m src.run_bench --config dense_k3 --split dev --no-agent   # chỉ retrieval
+.venv\Scripts\python -m src.run_bench --config dense_k3 --split dev             # retrieval + agent
+```
 
-![Các bước thử nghiệm trên dev và đánh giá trên test](assets/experiment-loop.svg)
+Kết quả: `results/<split>/<config>/{retrieval.json, traces.json, summary.json}`.
 
-Nộp code, cách chạy, cấu hình, benchmark, trace và [báo cáo](report/individual/MSSV_HoTen.md). Thời gian ở [checkpoints](CHECKPOINTS.md) là gợi ý, có thể điều chỉnh theo lớp và phạm vi thử nghiệm.
+## Trạng thái
+
+- [x] Kết nối Day 6, 3 phương pháp retrieval, agent, script benchmark, test mock
+- [ ] `benchmark/questions.json`: học viên tự viết (xem [benchmark/README.md](benchmark/README.md))
+- [ ] Chạy dev, phân tích lỗi, ≥2 cấu hình cải thiện, chốt rồi chạy test
+- [ ] Nhãn chấm tay, báo cáo `report/individual/2A202604122_DoQuangVinh.md`

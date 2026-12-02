@@ -1,0 +1,8 @@
+{
+  "_note": "Mỗi cấu hình: method (dense | bm25 | hybrid_rrf), params của retriever, top_k mỗi lượt tìm, max_searches, budget (ký tự context gửi model), agent_filters (cho agent tự lọc theo Điều/Chương), use_user_filter (chỉ dùng trường filter người dùng cung cấp trước). Thêm cấu hình cải thiện + giả thuyết (do học viên viết) ở đây và trong báo cáo.",
+  "configs": {
+    "dense_k3":  {"method": "dense",      "top_k": 3, "max_searches": 3, "budget": 2400, "agent_filters": true, "use_user_filter": false},
+    "bm25_k3":   {"method": "bm25",       "params": {"bigrams": true}, "top_k": 3, "max_searches": 3, "budget": 2400, "agent_filters": true, "use_user_filter": false},
+    "hybrid_k3": {"method": "hybrid_rrf", "params": {"bigrams": true, "rrf_k": 60, "candidates": 20}, "top_k": 3, "max_searches": 3, "budget": 2400, "agent_filters": true, "use_user_filter": false}
+  }
+}

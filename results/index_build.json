@@ -1,0 +1,25 @@
+{
+  "collection": "blld2019_B_structure600",
+  "chunks": 489,
+  "collection_count": 489,
+  "stale_deleted": 0,
+  "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "dimensions": 384,
+  "max_seq_length": 128,
+  "input": "data/day6/chunks_B.jsonl",
+  "input_sha256": "193eae50cbaec272160da39a5a0353b137ec9e4687298b2719f2715c67be7811",
+  "embed_seconds": 44.8,
+  "truncation": {
+    "max_seq_length": 128,
+    "chunks": 489,
+    "truncated": 153,
+    "token_median": 105,
+    "token_max": 174
+  },
+  "compare_day6": {
+    "day6_count": 489,
+    "matched_ids": 489,
+    "min_cosine": 1.0,
+    "mean_cosine": 1.0
+  }
+}

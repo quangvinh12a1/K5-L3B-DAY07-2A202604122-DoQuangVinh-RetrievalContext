@@ -1,0 +1,9 @@
+# Phiên bản đã dùng (đầy đủ: requirements.lock.txt)
+chromadb==1.5.9
+sentence-transformers==6.3.0
+torch==2.15.0
+transformers==5.24.1
+numpy==2.5.5
+rank-bm25==0.2.2
+openai==3.62.2
+python-dotenv==1.2.4
